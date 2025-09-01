@@ -1,0 +1,29 @@
+{
+  "name": "tiktok-live-connector-app",
+  "version": "1.0.0",
+  "description": "TikTok Live Stream Event Connector with Web Interface",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [
+    "tiktok",
+    "live",
+    "stream",
+    "connector",
+    "websocket"
+  ],
+  "author": "Tu Nombre",
+  "license": "MIT",
+  "dependencies": {
+    "tiktok-live-connector": "^2.0.3",
+    "express": "^4.18.2",
+    "socket.io": "^4.7.5",
+    "cors": "^2.8.5"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
