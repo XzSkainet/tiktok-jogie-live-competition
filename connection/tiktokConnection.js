@@ -60,7 +60,7 @@ class TikTokConnector extends EventEmitter {
             // CONFIGURACIÓN CORREGIDA para evitar rate limits
             this.connection = new TikTokLiveConnection(username, {
                 // Opciones básicas seguras
-                processInitialData: false,
+                processInitialData: true,
                 enableExtendedGiftInfo: true,
                 fetchRoomInfoOnConnect: true,        // ACTIVADO para mejor estabilidad
 
@@ -265,7 +265,13 @@ class TikTokConnector extends EventEmitter {
                 giftType: data.giftType || 0,
                 repeatCount: data.repeatCount || 1,
                 repeatEnd: data.repeatEnd || false,
+
+                // Para 2.0.3 - diamondCount será 0 (bug conocido)
                 diamondCount: data.diamondCount || 0,
+
+                // Información adicional que podría estar disponible
+                extendedGiftInfo: data.extendedGiftInfo || null,
+
                 isStreaking: data.giftType === 1 && !data.repeatEnd,
                 timestamp: Date.now()
             };
@@ -520,12 +526,16 @@ class ConnectionMetrics {
     }
 
     recordError(error) {
+        // Asegurar que error existe y tiene message
+        const errorMessage = error?.message || error?.toString() || 'Unknown error';
+
         this.errorHistory.push({
-            message: error.message,
+            message: errorMessage,
             timestamp: Date.now()
         });
 
-        if (error.message.includes('429') || error.message.includes('rate limit')) {
+        // Verificar que errorMessage existe antes de usar includes
+        if (errorMessage && (errorMessage.includes('429') || errorMessage.includes('rate limit'))) {
             this.rateLimitErrors++;
         }
 
