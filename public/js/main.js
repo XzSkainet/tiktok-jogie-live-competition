@@ -127,6 +127,10 @@ class TikTokGiftCompetition {
 
         // Botones de competencia
         this.elements.startCompetitionBtn.addEventListener('click', () => {
+            // Prevenir doble click
+            if (this.elements.startCompetitionBtn.disabled) {
+                return;
+            }
             this.startCompetition();
         });
 
@@ -317,44 +321,65 @@ class TikTokGiftCompetition {
             return;
         }
 
-        // Reset competencia
-        this.competitors.clear();
-        this.duration = duration;
-        this.timeLeft = duration;
+        // CRÍTICO: Detener cualquier competencia anterior
+        this.stopCompetition();
 
-        this.startCompetitionTimer();
+        // Esperar un momento para asegurar limpieza completa
+        setTimeout(() => {
+            console.log('🏁 Iniciando nueva competencia...');
+
+            // Reset competencia
+            this.competitors.clear();
+            this.duration = duration;
+            this.timeLeft = duration;
+
+            // Deshabilitar botón de inicio y habilitar de parada
+            this.elements.startCompetitionBtn.disabled = true;
+            this.elements.stopCompetitionBtn.disabled = false;
+
+            this.startCompetitionTimer();
+
+            console.log(`✅ Competencia iniciada: ${duration} segundos`);
+        }, 100);
     }
 
     stopCompetition() {
-        if (!this.isCompeting && !this.isConnecting) {
-            return;
-        }
+        console.log('🛑 Deteniendo competencia...');
 
-        console.log('Deteniendo competencia...');
-
-        // Detener timers
+        // CRÍTICO: Detener timer PRIMERO
         if (this.timer) {
             clearInterval(this.timer);
             this.timer = null;
+            console.log('⏰ Timer detenido');
         }
 
         // Cambiar estados
+        const wasCompeting = this.isCompeting;
         this.isCompeting = false;
         document.body.classList.remove('competing');
 
-        // Desconectar de TikTok
-        //this.socket.emit('disconnectFromTikTok');
+        // Rehabilitar controles
+        this.elements.startCompetitionBtn.disabled = false;
+        this.elements.stopCompetitionBtn.disabled = true;
 
-        // Mostrar ganador si hay datos
-        if (this.competitors.size > 0) {
-            this.showWinner();
-        } else {
-            this.showEmptyResults();
+        // Solo mostrar resultados si había competencia activa
+        if (wasCompeting) {
+            if (this.competitors.size > 0) {
+                console.log(`🏆 Finalizando competencia con ${this.competitors.size} participantes`);
+                this.showWinner();
+            } else {
+                this.showEmptyResults();
+            }
         }
 
         // Actualizar UI
         this.updateCompetitionStatus('Competencia finalizada', 'finished');
-        this.showToast('Competencia finalizada', 'info');
+
+        if (wasCompeting) {
+            this.showToast('Competencia finalizada', 'info');
+        }
+
+        console.log('✅ Competencia detenida completamente');
     }
 
     // ========================================================================
@@ -366,6 +391,43 @@ class TikTokGiftCompetition {
             return;
         }
 
+        // ============================================================================
+        // LOGS COMPLETOS PARA DEBUGGING - AGREGAR ESTO
+        // ============================================================================
+        console.log('🔍 === EVENTO COMPLETO RECIBIDO ===');
+        console.log('Tipo de evento:', data.type);
+        console.log('Datos completos (JSON):', JSON.stringify(data, null, 2));
+
+        if (data.type === 'gift') {
+            console.log('💎 === ANÁLISIS DETALLADO DE REGALO ===');
+            console.log('data.user completo:', JSON.stringify(data.user, null, 2));
+            console.log('data.giftId:', data.giftId);
+            console.log('data.giftName:', data.giftName);
+            console.log('data.repeatCount:', data.repeatCount);
+            console.log('data.diamondCount:', data.diamondCount);
+            console.log('data.extendedGiftInfo completo:', JSON.stringify(data.extendedGiftInfo, null, 2));
+
+            console.log('💎 === VERIFICACIÓN DE PROPIEDADES ESPECÍFICAS ===');
+            console.log('data.user?.uniqueId:', data.user?.uniqueId);
+            console.log('data.user?.nickname:', data.user?.nickname);
+            console.log('data.user?.profilePicture:', data.user?.profilePicture);
+            console.log('data.user?.profilePictureUrl:', data.user?.profilePictureUrl);
+            console.log('data.user?.userDetails:', JSON.stringify(data.user?.userDetails, null, 2));
+            console.log('data.extendedGiftInfo?.name:', data.extendedGiftInfo?.name);
+            console.log('data.extendedGiftInfo?.diamond_count:', data.extendedGiftInfo?.diamond_count);
+            console.log('data.extendedGiftInfo?.diamond_count (sin underscore):', data.extendedGiftInfo?.diamondCount);
+        }
+
+        if (data.type === 'chat') {
+            console.log('💬 === ANÁLISIS DETALLADO DE CHAT ===');
+            console.log('data.user completo:', JSON.stringify(data.user, null, 2));
+            console.log('data.comment:', data.comment);
+        }
+
+        console.log('🔍 === FIN DEL ANÁLISIS ===\n');
+        // ============================================================================
+
+        // Tu código original continúa aquí
         console.log('Evento TikTok recibido:', data);
 
         switch (data.type) {
@@ -391,41 +453,47 @@ class TikTokGiftCompetition {
     }
 
     handleRealGift(giftData) {
-        console.log('=== GIFT DEBUG 2.0.3 CON VALOR DINAMICO ===');
-        console.log('Raw giftData:', JSON.stringify(giftData, null, 2));
+        console.log('🎁 === PROCESANDO REGALO EN handleRealGift ===');
+        console.log('giftData completo recibido:', JSON.stringify(giftData, null, 2));
+
+        // FILTRO CRÍTICO: Solo procesar regalos completados
+        // Evita duplicación de regalos en streak
+        if (giftData.giftType === 1 && !giftData.repeatEnd) {
+            console.log('⏳ STREAK EN PROGRESO - NO PROCESAR (esperando repeatEnd: true)');
+            console.log(`- repeatEnd: ${giftData.repeatEnd}`);
+            console.log(`- giftType: ${giftData.giftType}`);
+            console.log(`- repeatCount actual: ${giftData.repeatCount}`);
+            console.log('🔄 Esperando evento final del streak...\n');
+            return; // Salir sin procesar para evitar duplicación
+        }
 
         const username = giftData.user?.uniqueId || 'Usuario Anónimo';
         const giftId = giftData.giftId;
         const giftName = giftData.extendedGiftInfo?.name || giftData.giftName || `Gift ${giftId}`;
         const repeatCount = giftData.repeatCount || 1;
-        const isStreaking = giftData.isStreaking;
-
-        // Solo procesar regalos finalizados
-        if (isStreaking) {
-            console.log(`${username} enviando ${giftName} en progreso... (x${repeatCount})`);
-            return;
-        }
-
-        // Obtener monedas directamente del extendedGiftInfo
         const coins = giftData.extendedGiftInfo?.diamond_count || 0;
-        const totalValue = coins * repeatCount;
+
+        console.log('Variables extraídas:');
+        console.log('- username:', username);
+        console.log('- giftId:', giftId);
+        console.log('- giftName:', giftName);
+        console.log('- repeatCount:', repeatCount);
+        console.log('- coins por regalo:', coins);
+        console.log('- repeatEnd:', giftData.repeatEnd);
+        console.log('- giftType:', giftData.giftType);
+        console.log('- coins calculado desde:', coins === 0 ? 'NO HAY COINS' : 'extendedGiftInfo.diamond_count');
 
         // Si no hay valor, no procesar
         if (coins === 0) {
             console.log(`⚠️ Regalo sin valor: ${giftName} (ID: ${giftId})`);
+            console.log('⚠️ RAZÓN: extendedGiftInfo?.diamond_count era 0 o undefined');
             return;
         }
 
-        // Log detallado para debug
-        console.log(`💰 REGALO PROCESADO:`);
-        console.log(`   Usuario: ${username}`);
-        console.log(`   Regalo: ${giftName} (ID: ${giftId})`);
-        console.log(`   Monedas: ${coins}`);
-        console.log(`   Cantidad repetida: ${repeatCount}`);
-        console.log(`   Valor total: ${totalValue} monedas`);
-        console.log(`========================================`);
+        const totalValue = coins * repeatCount;
+        console.log(`💰 REGALO PROCESADO FINAL: ${username} - ${giftName} x${repeatCount} = ${totalValue} monedas`);
 
-        // Actualizar o crear competitor
+        // ACTUALIZAR SIEMPRE - sin filtros de streaming
         if (this.competitors.has(username)) {
             const currentValue = this.competitors.get(username);
             this.competitors.set(username, {
@@ -434,21 +502,60 @@ class TikTokGiftCompetition {
                 giftCount: currentValue.giftCount + 1,
                 lastGift: { name: giftName, count: repeatCount, coins: totalValue }
             });
+            console.log(`📈 Usuario existente actualizado: ${currentValue.totalCoins} + ${totalValue} = ${currentValue.totalCoins + totalValue}`);
         } else {
             this.competitors.set(username, {
                 username: username,
                 nickname: giftData.user?.nickname || username,
-                profilePicture: giftData.user?.profilePicture || `https://i.pravatar.cc/100?u=${username}`,
+                profilePicture: this.getBestAvatar(giftData.user),
                 totalCoins: totalValue,
                 giftCount: 1,
                 lastGift: { name: giftName, count: repeatCount, coins: totalValue }
             });
+            console.log(`🆕 Nuevo usuario agregado con ${totalValue} monedas`);
         }
 
         // Actualizar ranking inmediatamente
         this.updateRanking();
+        console.log(`✅ ${username} contribuyó ${totalValue} monedas (EVENTO FINAL)`);
+        console.log('🎁 === FIN PROCESAMIENTO REGALO ===\n');
+    }
 
-        console.log(`✅ ${username} contribuyó ${totalValue} monedas (${repeatCount}x ${giftName})`);
+
+    getBestAvatar(user) {
+        console.log('🖼️ === ANÁLISIS COMPLETO DE AVATAR ===');
+        console.log('user objeto completo:', JSON.stringify(user, null, 2));
+
+        // Opción 1: userDetails.userDetails.profilePictureUrls[0] (mejor calidad desde gifts)
+        if (user?.userDetails?.userDetails?.profilePictureUrls?.length > 0) {
+            const bestUrl = user.userDetails.userDetails.profilePictureUrls[0];
+            console.log('✅ Usando userDetails.profilePictureUrls[0] (mejor calidad):', bestUrl);
+            return bestUrl;
+        }
+
+        // Opción 2: userDetails.profilePictureUrl (desde TikFinity directo)
+        if (user?.userDetails?.profilePictureUrl && user.userDetails.profilePictureUrl.trim() !== '') {
+            console.log('✅ Usando userDetails.profilePictureUrl:', user.userDetails.profilePictureUrl);
+            return user.userDetails.profilePictureUrl;
+        }
+
+        // Opción 3: profilePictureUrl principal (eventos de chat)
+        if (user?.profilePictureUrl && user.profilePictureUrl.trim() !== '') {
+            console.log('✅ Usando profilePictureUrl:', user.profilePictureUrl);
+            return user.profilePictureUrl;
+        }
+
+        // Opción 4: profilePicture (fallback)
+        if (user?.profilePicture && user.profilePicture.trim() !== '') {
+            console.log('✅ Usando profilePicture:', user.profilePicture);
+            return user.profilePicture;
+        }
+
+        // Fallback final
+        const fallback = `https://i.pravatar.cc/100?u=${user?.uniqueId || user?.userDetails?.uniqueId || 'default'}`;
+        console.log('⚠️ Usando fallback para:', user?.uniqueId || user?.userDetails?.uniqueId);
+        console.log('🖼️ === FIN ANÁLISIS AVATAR ===\n');
+        return fallback;
     }
 
     handleChatMessage(chatData) {
@@ -459,11 +566,12 @@ class TikTokGiftCompetition {
             this.competitors.set(username, {
                 username: username,
                 nickname: chatData.user?.nickname || username,
-                profilePicture: chatData.user?.profilePicture || `https://i.pravatar.cc/100?u=${username}`,
-                totalDiamonds: 0,
+                profilePicture: this.getBestAvatar(chatData.user),
+                totalCoins: 0,
                 giftCount: 0,
                 lastGift: null
             });
+            console.log(`💬 Usuario de chat registrado: ${username}`);
         }
     }
 
@@ -484,12 +592,26 @@ class TikTokGiftCompetition {
     // SISTEMA DE TIMER Y COMPETENCIA
     // ========================================================================
     startCompetitionTimer() {
+        // CRÍTICO: Asegurar que no hay timer previo
+        if (this.timer) {
+            clearInterval(this.timer);
+            this.timer = null;
+            console.log('⚠️ Timer previo encontrado y limpiado');
+        }
+
         this.isCompeting = true;
+        document.body.classList.add('competing');
+
+        console.log(`⏰ Iniciando timer: ${this.timeLeft} segundos`);
+
+        // Actualizar display inmediatamente
         this.updateTimerDisplay();
 
         this.timer = setInterval(() => {
             this.timeLeft--;
             this.updateTimerDisplay();
+
+            console.log(`⏰ Tiempo restante: ${this.timeLeft}s`);
 
             // Avisos de tiempo
             if (this.timeLeft === 10) {
@@ -498,8 +620,9 @@ class TikTokGiftCompetition {
                 this.showToast('¡5 segundos finales!', 'error');
             }
 
-            // Finalizar competencia
+            // Finalizar competencia cuando llegue a 0
             if (this.timeLeft <= 0) {
+                console.log('⏰ Tiempo agotado - finalizando competencia');
                 this.stopCompetition();
             }
         }, 1000);
@@ -532,9 +655,9 @@ class TikTokGiftCompetition {
     updateRanking() {
         // Convertir Map a array y ordenar por monedas
         const sortedCompetitors = Array.from(this.competitors.values())
-            .filter(competitor => competitor.totalDiamonds > 0) // Solo mostrar quienes enviaron regalos
-            .sort((a, b) => b.totalDiamonds - a.totalDiamonds)
-            .slice(0, 3); // ✅ CORREGIDO: Solo Top 3
+            .filter(competitor => competitor.totalCoins > 0) // Solo mostrar quienes enviaron regalos
+            .sort((a, b) => b.totalCoins - a.totalCoins)
+            .slice(0, 3); // Solo Top 3
 
         // Limpiar ranking actual
         this.elements.rankingList.innerHTML = '';
@@ -583,7 +706,7 @@ class TikTokGiftCompetition {
                     </span>
                 </span>
                 <span class="rank-value" title="${competitor.giftCount} regalos">
-                    ${competitor.totalDiamonds} 💰
+                    ${competitor.totalCoins} 💰
                 </span>
             `;
 
@@ -605,15 +728,35 @@ class TikTokGiftCompetition {
     }
 
     resetControls() {
-        this.toggleControls(true);
+        // Limpiar timer si existe
+        if (this.timer) {
+            clearInterval(this.timer);
+            this.timer = null;
+        }
+
+        // Reset estados
+        this.isCompeting = false;
+        this.timeLeft = 0;
+
+        // Reset UI
+        this.elements.startCompetitionBtn.disabled = false;
+        this.elements.stopCompetitionBtn.disabled = true;
+
         this.elements.timerDisplay.textContent = '--:--';
         this.elements.timerDisplay.style.color = '#ff1493';
         this.elements.timerDisplay.style.animation = 'none';
+
         this.updateCompetitionStatus('Esperando nueva competencia...', 'waiting');
 
         // Limpiar winner section
         this.elements.winnerSection.innerHTML = '';
+
+        // Remover efectos visuales
+        document.body.classList.remove('competing');
+
+        console.log('🔄 Controles reseteados completamente');
     }
+
 
     toggleConnectionControls(connecting) {
         this.elements.connectBtn.disabled = connecting;
@@ -645,8 +788,8 @@ class TikTokGiftCompetition {
 
         // Obtener el ganador (mayor cantidad de monedas)
         const winner = Array.from(this.competitors.values())
-            .filter(competitor => competitor.totalDiamonds > 0)
-            .sort((a, b) => b.totalDiamonds - a.totalDiamonds)[0];
+            .filter(competitor => competitor.totalCoins > 0)
+            .sort((a, b) => b.totalCoins - a.totalCoins)[0];
 
         if (!winner) {
             this.showEmptyResults();
@@ -664,7 +807,7 @@ class TikTokGiftCompetition {
                          class="winner-avatar"
                          onerror="this.src='https://i.pravatar.cc/100?u=${winner.username}'">
                     <div class="winner-stats">
-                        <p><strong>${winner.totalDiamonds} 💰</strong> Monedas totales</p>
+                        <p><strong>${winner.totalCoins} 💰</strong> Monedas totales</p>
                         <p><strong>${winner.giftCount}</strong> Regalos enviados</p>
                         ${winner.lastGift ? `<p>Último regalo: <strong>${winner.lastGift.name}</strong></p>` : ''}
                     </div>
@@ -685,7 +828,7 @@ class TikTokGiftCompetition {
             }
         }, 10000);
 
-        console.log(`🏆 Ganador: @${winner.username} con ${winner.totalDiamonds} monedas`);
+        console.log(`🏆 Ganador: @${winner.username} con ${winner.totalCoins} monedas`);
     }
 
     showEmptyResults() {
@@ -766,28 +909,43 @@ class TikTokGiftCompetition {
     // LIMPIEZA Y RESET
     // ========================================================================
     cleanup() {
-        // Limpiar timers
+        console.log('🧹 Limpiando aplicación...');
+
+        // Limpiar timers PRIMERO
         if (this.timer) {
             clearInterval(this.timer);
             this.timer = null;
+            console.log('⏰ Timer principal limpiado');
         }
 
         // Reset estados
         this.isConnected = false;
         this.isConnecting = false;
         this.isCompeting = false;
+        this.timeLeft = 0;
         this.competitors.clear();
 
         // Reset UI
         this.resetControls();
         this.elements.rankingList.innerHTML = `
-            <div class="empty-state">
-                <p>Inicia una competencia para ver el ranking de ratoncitos 🐭</p>
-            </div>
-        `;
+        <div class="empty-state">
+            <p>Inicia una competencia para ver el ranking de ratoncitos 🐭</p>
+        </div>
+    `;
 
         // Remover efectos visuales
         document.body.classList.remove('competing');
+
+        console.log('✅ Limpieza completa realizada');
+    }
+
+    getTimerStatus() {
+        return {
+            hasTimer: this.timer !== null,
+            isCompeting: this.isCompeting,
+            timeLeft: this.timeLeft,
+            duration: this.duration
+        };
     }
 
     // ========================================================================
@@ -796,8 +954,8 @@ class TikTokGiftCompetition {
     getCompetitionStats() {
         return {
             participants: this.competitors.size,
-            totalDiamonds: Array.from(this.competitors.values())
-                .reduce((total, comp) => total + comp.totalDiamonds, 0),
+            totalCoins: Array.from(this.competitors.values())
+                .reduce((total, comp) => total + comp.totalCoins, 0),
             totalGifts: Array.from(this.competitors.values())
                 .reduce((total, comp) => total + comp.giftCount, 0),
             timeRemaining: this.timeLeft,
@@ -997,4 +1155,3 @@ style.textContent = `
     }
 `;
 document.head.appendChild(style);
-
