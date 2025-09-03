@@ -5,7 +5,7 @@ import { Server } from 'socket.io';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import TikTokConnector from './connection/tiktokConnection.js';
+import TikFinityConnector from './connection/tikfinityConnection.js';
 
 // ES module dirname fix
 const __filename = fileURLToPath(import.meta.url);
@@ -27,7 +27,7 @@ const io = new Server(server, {
 });
 
 // Instancia del conector TikTok
-const tiktokConnector = new TikTokConnector();
+const tiktokConnector = new TikFinityConnector();
 
 // Middleware
 app.use(cors({
